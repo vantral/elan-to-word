@@ -1,3 +1,4 @@
-lxml==4.9.1
-Pillow==10.2.0
-python-docx==0.8.11
+Flask>=3.0,<4
+lxml>=5.2,<7
+Pillow>=10.2,<14
+python-docx>=1.1,<2

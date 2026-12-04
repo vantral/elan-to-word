@@ -1,34 +1,33 @@
 # Elan-to-Word converter
 
-This tool allows to convert delimited text exported from ELAN into `.docx`.
+Convert an ELAN `.eaf` file directly to Word. Name the annotation tiers
+`transcription`, `gloss`, `translation` and `comment`, as in [example.eaf](example.eaf).
+The converter reads time-aligned annotations and follows links from dependent tiers.
+Annotations with no unambiguous transcription match are exported as separate segments.
 
-##Instruction
+## Run from the command line
 
-* Annotate your text using ELAN. Layers are the following:
-  * transcription (phonetic form of sentences)
-  * gloss (morphemes annotation)
-  * translation
-  * comment (any additional information)
+```sh
+python -m pip install -r requirements.txt
+python converter.py example.eaf
+```
 
-Example file is provided (`example.eaf`). Here is a screenshot.
+Enter the document metadata when prompted. Run `python converter.py` and press Enter
+at the file prompt to open `1.eaf` in the current directory. Use `-o output.docx`
+to choose the output path.
 
-![](elan_example.png)
+## Run the web app
 
-* Export as delimited file.
+```sh
+python -m flask_version.app
+```
 
-  ![](export_example.png)
+Open [localhost:5000](http://127.0.0.1:5000/), choose the EAF file, fill in the
+document metadata and download the result. The **Get glosses** page accepts the Word
+document and an optional JSON dictionary mapping abbreviations to definitions.
 
-  * Leave all fields (except time) empty. For time, separate column for duration
-  and ss.ms time format are optional (BUT must be either both checked
-  or both empty. To be on the safe side, just do as is shown on the screenshot below.)
-  
-  ![](settings_example.png)
-  
-  * Example file for delimited text is also provided (`example.txt`)
+## Existing text exports
 
-* Run `converter.py` and follow instructions from there.
-* Voilà!
-
-* Also, you can run a web application using the `flask_version` directory.
-
-
+Both entry points still accept UTF-8 tab-delimited `.txt` exports such as
+[example.txt](example.txt). In ELAN's export settings, select the two extra time
+options together or leave both unchecked, as shown in [the settings screenshot](settings_example.png).
