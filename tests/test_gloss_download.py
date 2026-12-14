@@ -1,6 +1,8 @@
 import unittest
 from io import BytesIO
 from pathlib import Path
+from tempfile import SpooledTemporaryFile
+from unittest.mock import patch
 
 from docx import Document
 
@@ -10,6 +12,12 @@ from flask_version.app import app
 def descriptor_only_wrapper(stream, block_size):
     # Model the PythonAnywhere wrapper that requires a real file descriptor.
     stream.fileno()
+
+
+class LegacyUploadStream(SpooledTemporaryFile):
+    @property
+    def seekable(self):
+        raise AttributeError('Python 3.10 SpooledTemporaryFile has no seekable method')
 
 
 class DownloadTests(unittest.TestCase):
@@ -42,6 +50,13 @@ class DownloadTests(unittest.TestCase):
         response = self.post_gloss(jsonupload=(BytesIO(b'{"acc":"accusative"}'), 'gloss.json'))
         self.assertEqual(response.status_code, 200)
         self.assertEqual(Document(BytesIO(response.data)).paragraphs[0].text, 'acc\u00a0—\u00a0accusative.')
+
+    def test_gloss_download_with_python_310_upload_stream(self):
+        with LegacyUploadStream(mode='w+b') as upload:
+            with patch.object(app.request_class, '_get_file_stream', return_value=upload):
+                response = self.post_gloss()
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(Document(BytesIO(response.data)).paragraphs[0].text, 'acc.')
 
     def test_invalid_json_returns_form_with_error(self):
         response = self.post_gloss(jsonupload=(BytesIO(b'invalid'), 'gloss.json'))

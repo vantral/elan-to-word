@@ -81,7 +81,11 @@ def write_small_caps():
         mapping = json.loads(mapping_file.read().decode('utf-8-sig')) if mapping_file else {}
         if not isinstance(mapping, dict) or not all(isinstance(value, str) for value in mapping.values()):
             raise ValueError('Ожидался JSON-словарь со строковыми значениями.')
-        abbreviations = get_small_caps_list(Document(upload.stream))
+        stream = upload.stream
+        # On Python 3.10, SpooledTemporaryFile lacks the seekable() ZIP reads require.
+        if not hasattr(stream, 'seekable'):
+            stream = BytesIO(stream.read())
+        abbreviations = get_small_caps_list(Document(stream))
         document = Document()
         section = document.sections[0]
         section.top_margin = section.bottom_margin = section.right_margin = Cm(1.5)
