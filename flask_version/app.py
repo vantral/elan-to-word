@@ -7,7 +7,7 @@ from zipfile import BadZipFile
 from docx import Document
 from docx.opc.exceptions import PackageNotFoundError
 from docx.shared import Cm, Pt
-from flask import Flask, render_template, request, send_file
+from flask import Flask, Response, render_template, request
 from lxml.etree import XMLSyntaxError
 from werkzeug.utils import secure_filename
 
@@ -20,13 +20,16 @@ from converter import FONT_NAME, FONT_POINTS, GLOSS_CODE, create_document, read_
 
 app = Flask(__name__)
 METADATA_FIELDS = ('informant', 'date', 'expe', 'others', 'theme')
+DOCX_MIMETYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
 
 
 def download_document(document, filename):
     buffer = BytesIO()
     document.save(buffer)
-    buffer.seek(0)
-    return send_file(buffer, download_name=filename, as_attachment=True)
+    # PythonAnywhere's WSGI file wrapper expects a file descriptor.
+    response = Response(buffer.getvalue(), mimetype=DOCX_MIMETYPE)
+    response.headers.set('Content-Disposition', 'attachment', filename=filename)
+    return response
 
 
 def get_small_caps_list(document):
@@ -91,7 +94,9 @@ def write_small_caps():
             if index:
                 paragraph.add_run('; ')
             paragraph.add_run(abbreviation).font.small_caps = True
-            paragraph.add_run(f'\u00a0—\u00a0{mapping.get(abbreviation, "")}')
+            definition = mapping.get(abbreviation)
+            if definition:
+                paragraph.add_run(f'\u00a0—\u00a0{definition}')
         if abbreviations:
             paragraph.add_run('.')
     except (ValueError, KeyError, BadZipFile, PackageNotFoundError, XMLSyntaxError):

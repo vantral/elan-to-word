@@ -1,0 +1,61 @@
+import unittest
+from io import BytesIO
+from pathlib import Path
+
+from docx import Document
+
+from flask_version.app import app
+
+
+def descriptor_only_wrapper(stream, block_size):
+    # Model the PythonAnywhere wrapper that requires a real file descriptor.
+    stream.fileno()
+
+
+class DownloadTests(unittest.TestCase):
+    def setUp(self):
+        self.client = app.test_client()
+        self.environ = {'wsgi.file_wrapper': descriptor_only_wrapper}
+
+    def post_gloss(self, **fields):
+        source = Document()
+        source.add_paragraph().add_run('ACC').font.small_caps = True
+        buffer = BytesIO()
+        source.save(buffer)
+        buffer.seek(0)
+        return self.client.post(
+            '/list_of_abbr',
+            data={'textupload': (buffer, 'input.docx'), **fields},
+            environ_overrides=self.environ,
+        )
+
+    def test_gloss_download_without_json(self):
+        for empty_field in (False, True):
+            with self.subTest(empty_field=empty_field):
+                fields = {'jsonupload': (BytesIO(), '')} if empty_field else {}
+                response = self.post_gloss(**fields)
+                self.assertEqual(response.status_code, 200)
+                self.assertIn('List of abbreviations.docx', response.headers['Content-Disposition'])
+                self.assertEqual(Document(BytesIO(response.data)).paragraphs[0].text, 'acc.')
+
+    def test_gloss_download_with_json(self):
+        response = self.post_gloss(jsonupload=(BytesIO(b'{"acc":"accusative"}'), 'gloss.json'))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(Document(BytesIO(response.data)).paragraphs[0].text, 'acc\u00a0—\u00a0accusative.')
+
+    def test_invalid_json_returns_form_with_error(self):
+        response = self.post_gloss(jsonupload=(BytesIO(b'invalid'), 'gloss.json'))
+        self.assertEqual(response.status_code, 400)
+        self.assertIn(b'role="alert"', response.data)
+
+    def test_eaf_download_uses_same_compatible_response(self):
+        source = Path(__file__).resolve().parents[1] / 'example.eaf'
+        with source.open('rb') as upload:
+            response = self.client.post(
+                '/results',
+                data={'fileupload': (upload, source.name)},
+                environ_overrides=self.environ,
+            )
+        self.assertEqual(response.status_code, 200)
+        paragraphs = Document(BytesIO(response.data)).paragraphs
+        self.assertEqual(sum(p.style.name == 'List Number' for p in paragraphs), 6)
