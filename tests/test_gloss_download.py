@@ -25,9 +25,9 @@ class DownloadTests(unittest.TestCase):
         self.client = app.test_client()
         self.environ = {'wsgi.file_wrapper': descriptor_only_wrapper}
 
-    def post_gloss(self, **fields):
+    def post_gloss(self, gloss='ACC', **fields):
         source = Document()
-        source.add_paragraph().add_run('ACC').font.small_caps = True
+        source.add_paragraph().add_run(gloss).font.small_caps = True
         buffer = BytesIO()
         source.save(buffer)
         buffer.seek(0)
@@ -41,22 +41,27 @@ class DownloadTests(unittest.TestCase):
         for empty_field in (False, True):
             with self.subTest(empty_field=empty_field):
                 fields = {'jsonupload': (BytesIO(), '')} if empty_field else {}
-                response = self.post_gloss(**fields)
+                response = self.post_gloss(gloss='1PL ACC', **fields)
                 self.assertEqual(response.status_code, 200)
                 self.assertIn('List of abbreviations.docx', response.headers['Content-Disposition'])
-                self.assertEqual(Document(BytesIO(response.data)).paragraphs[0].text, 'acc.')
+                paragraph = Document(BytesIO(response.data)).paragraphs[0]
+                self.assertEqual(paragraph.text, '1pl\u00a0—\u00a0; acc\u00a0—\u00a0;')
+                self.assertTrue(paragraph.runs[0].font.small_caps)
 
     def test_gloss_download_with_json(self):
-        response = self.post_gloss(jsonupload=(BytesIO(b'{"acc":"accusative"}'), 'gloss.json'))
+        response = self.post_gloss(gloss='1PL ACC', jsonupload=(BytesIO(b'{"acc":"accusative"}'), 'gloss.json'))
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(Document(BytesIO(response.data)).paragraphs[0].text, 'acc\u00a0—\u00a0accusative.')
+        self.assertEqual(
+            Document(BytesIO(response.data)).paragraphs[0].text,
+            '1pl\u00a0—\u00a0; acc\u00a0—\u00a0accusative.',
+        )
 
     def test_gloss_download_with_python_310_upload_stream(self):
         with LegacyUploadStream(mode='w+b') as upload:
             with patch.object(app.request_class, '_get_file_stream', return_value=upload):
                 response = self.post_gloss()
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(Document(BytesIO(response.data)).paragraphs[0].text, 'acc.')
+        self.assertEqual(Document(BytesIO(response.data)).paragraphs[0].text, 'acc\u00a0—\u00a0;')
 
     def test_invalid_json_returns_form_with_error(self):
         response = self.post_gloss(jsonupload=(BytesIO(b'invalid'), 'gloss.json'))

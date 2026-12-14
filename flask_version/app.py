@@ -94,15 +94,14 @@ def write_small_caps():
         style.font.name = FONT_NAME
         style.font.size = Pt(FONT_POINTS)
         paragraph = document.add_paragraph()
-        for index, abbreviation in enumerate(abbreviations):
-            if index:
-                paragraph.add_run('; ')
+        for index, abbreviation in enumerate(abbreviations, start=1):
             paragraph.add_run(abbreviation).font.small_caps = True
-            definition = mapping.get(abbreviation)
-            if definition:
-                paragraph.add_run(f'\u00a0—\u00a0{definition}')
-        if abbreviations:
-            paragraph.add_run('.')
+            definition = mapping.get(abbreviation, '')
+            paragraph.add_run(f'\u00a0—\u00a0{definition}')
+            if index < len(abbreviations):
+                paragraph.add_run('; ')
+            else:
+                paragraph.add_run('.' if definition else ';')
     except (ValueError, KeyError, BadZipFile, PackageNotFoundError, XMLSyntaxError):
         return render_template('gloss.html', error='Проверьте формат DOCX и словаря JSON.'), 400
     return download_document(document, 'List of abbreviations.docx')
